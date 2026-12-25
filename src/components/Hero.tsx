@@ -3,33 +3,6 @@ import { ArrowRight, CheckCircle2, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 
-const AvatarStack = () => (
-  <div className="flex items-center gap-3 flex-wrap">
-    <div className="flex -space-x-2 flex-shrink-0">
-      {["#4F46E5","#059669","#F59E0B","#EF4444","#8B5CF6"].map((c, i) => (
-        <div
-          key={i}
-          className="w-8 h-8 rounded-full border-2 border-white flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
-          style={{ background: c, zIndex: 5 - i }}
-        >
-          {["JK","AM","SR","TN","LP"][i]}
-        </div>
-      ))}
-    </div>
-    <div>
-      <div className="text-sm font-semibold text-foreground leading-tight">2,400+ businesses</div>
-      <div className="flex items-center gap-1 mt-0.5">
-        {[...Array(5)].map((_, i) => (
-          <svg key={i} className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" viewBox="0 0 20 20">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-          </svg>
-        ))}
-        <span className="text-xs text-muted-foreground ml-0.5">4.9/5</span>
-      </div>
-    </div>
-  </div>
-);
-
 const Hero = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -88,7 +61,7 @@ const Hero = () => {
                 onClick={() => navigate(user ? "/get-started" : "/auth")}
                 className="btn-primary w-full sm:w-auto px-6 py-3 text-[15px]"
               >
-                {user ? "Analyze My Site" : "Start Free Trial"}
+                {user ? "Analyze My Site" : "Start Free"}
                 <ArrowRight size={16} />
               </button>
               <button
@@ -106,22 +79,12 @@ const Hero = () => {
               transition={{ duration: 0.4, delay: 0.34 }}
               className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2"
             >
-              {["No credit card required", "Cancel anytime", "14-day free trial"].map(t => (
+              {["No credit card required", "Cancel anytime", "Free plan: 5 posts a month"].map(t => (
                 <div key={t} className="flex items-center gap-1.5 text-sm text-muted-foreground">
                   <CheckCircle2 size={13} style={{ color: "hsl(var(--success))" }} />
                   <span>{t}</span>
                 </div>
               ))}
-            </motion.div>
-
-            {/* Avatar stack */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.4, delay: 0.44 }}
-              className="mt-7 pt-7 border-t border-border"
-            >
-              <AvatarStack />
             </motion.div>
           </div>
 
@@ -246,6 +209,7 @@ const Hero = () => {
                 </div>
               </div>
             </div>
+            <p className="mt-3 text-center text-xs text-muted-foreground">Product preview with sample data</p>
           </motion.div>
         </div>
       </div>

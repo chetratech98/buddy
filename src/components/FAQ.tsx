@@ -16,8 +16,8 @@ const faqs = [
     a: "Cancel anytime from your billing settings — no phone calls, no retention forms. You keep access through the end of your current billing period.",
   },
   {
-    q: "Is there a free trial, and does it need a credit card?",
-    a: "Yes — every account starts with a 14-day free trial, and no credit card is required to start.",
+    q: "Is there a free plan, and does it need a credit card?",
+    a: "Yes — every account starts on a free plan with 5 posts a month, and no credit card is required.",
   },
   {
     q: "Will this work with my existing site?",

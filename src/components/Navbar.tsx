@@ -208,7 +208,7 @@ const Navbar = () => {
                 onClick={() => navigate("/auth")}
                 className="btn-primary text-xs px-3.5 py-2 rounded-lg"
               >
-                Start Free Trial
+                Start Free
               </button>
             )}
             <button

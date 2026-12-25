@@ -9,7 +9,7 @@ const plans = [
     subtitle: "For getting started",
     monthlyPrice: 1499,
     annualPrice: 14999,
-    buttonText: "Start Free Trial",
+    buttonText: "Start Free",
     popular: false,
     features: [
       "15 blog posts per month",
@@ -22,7 +22,7 @@ const plans = [
     subtitle: "Everything you need to grow",
     monthlyPrice: 2999,
     annualPrice: 29999,
-    buttonText: "Start Free Trial",
+    buttonText: "Start Free",
     popular: true,
     features: [
       "1 AI blog post per day",
@@ -59,7 +59,7 @@ const Pricing = () => {
             Simple, transparent pricing
           </h2>
           <p className="mt-3 text-muted-foreground text-sm sm:text-base">
-            14-day free trial. No credit card required.
+            Start on the free plan with 5 posts a month. No credit card required.
           </p>
 
           {/* Toggle */}
@@ -187,7 +187,7 @@ const Pricing = () => {
           transition={{ delay: 0.6 }}
           className="text-center text-sm text-muted-foreground mt-10"
         >
-          14-day free trial · Cancel anytime · No credit card required
+          Free plan: 5 posts a month · Cancel anytime · No credit card required
         </motion.p>
       </div>
     </section>

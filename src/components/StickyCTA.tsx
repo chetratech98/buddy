@@ -31,7 +31,7 @@ const StickyCTA = () => {
             onClick={() => navigate("/auth")}
             className="btn-primary w-full py-3 text-[15px] justify-center"
           >
-            Start Free Trial — No Card Required
+            Start Free — No Card Required
           </button>
         </motion.div>
       )}

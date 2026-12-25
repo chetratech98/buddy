@@ -50,7 +50,7 @@ const Footer = () => {
             <span style={{ color: "hsl(245 75% 70%)" }}>on autopilot?</span>
           </h2>
           <p className="mt-4 text-base sm:text-lg" style={{ color: "rgba(255,255,255,0.5)" }}>
-            Join thousands of businesses using BlitzNova AI to dominate search results.
+            Let BlitzNova AI research, write and publish your SEO content.
           </p>
           <button
             onClick={() => navigate("/auth")}
@@ -60,7 +60,7 @@ const Footer = () => {
             <ArrowRight size={17} />
           </button>
           <p className="mt-4 text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>
-            No credit card required · 14-day free trial
+            No credit card required · Free plan: 5 posts a month
           </p>
         </div>
       </div>
