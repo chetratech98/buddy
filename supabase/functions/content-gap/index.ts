@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 /**
  * content-gap — identifies topics your competitors cover that your draft doesn't.
  *
@@ -230,7 +231,7 @@ Headings: ${missingHeadings.slice(0, 20).join(" | ") || "None"}
 Phrases (covered by 2+ competitors): ${missingPhrases.map((p) => `"${p.phrase}" (${p.competitorCount} competitors)`).join(", ") || "None"}
 `;
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+    const aiRes = await openaiFetch({ functionName: "content-gap", purpose: "content_gap" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${OPENAI_KEY}`,

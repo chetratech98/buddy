@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -656,7 +657,7 @@ async function generateFAQAnswers(faqs: any[], keyword: string) {
     // Batch generate answers for all questions
     const questionsText = faqs.map((faq, idx) => `${idx + 1}. ${faq.question}`).join("\n");
     
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await openaiFetch({ functionName: "content-intelligence", purpose: "faq_research" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${openaiKey}`,

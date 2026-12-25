@@ -1,3 +1,4 @@
+import { openaiFetch } from "./ai-usage.ts";
 /**
  * Shared OpenAI-embeddings helpers — extracted from check-duplicate so
  * generate-blog's internal-linking logic uses the exact same similarity
@@ -26,7 +27,7 @@ export async function embedTexts(texts: string[], apiKey: string): Promise<numbe
   // Truncate each text to ~500 chars to stay well within token limits
   const truncated = texts.map((t) => t.slice(0, 500).replace(/\s+/g, " ").trim());
 
-  const res = await fetch("https://api.openai.com/v1/embeddings", {
+  const res = await openaiFetch({ functionName: "embeddings", purpose: "embedding" }, "https://api.openai.com/v1/embeddings", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,

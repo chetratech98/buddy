@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { getCaller, unauthorized } from "../_shared/auth.ts";
 /**
  * generate-writing-brief
@@ -85,7 +86,7 @@ Tone: ${tone || "professional"}
 
 Produce a complete ~1,000-word writing brief that a content writer can use to produce a fully optimized, differentiated article.`;
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+    const aiRes = await openaiFetch({ functionName: "generate-writing-brief", purpose: "writing_brief" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${OPENAI_API_KEY}`,

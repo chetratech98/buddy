@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { getCaller, unauthorized } from "../_shared/auth.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -483,7 +484,7 @@ Requirements:
 - For primaryICP, offers, regions, topServices, mainCta, trustAssets, brandVoice, valueProposition, businessModel, differentiators, teamExpertise, and foundedYear: extract only what the page content actually supports. Do not invent specifics (like fake certifications, made-up regions, or a fabricated founding year) — return an empty array/string for anything not genuinely evidenced by the scraped content
 - If Services/Locations/Testimonials/Case Studies/Contact/About pages were crawled (see labeled sections above), prioritize them over the home page for the fields they naturally inform: Services page → topServices/offers/differentiators, Locations page → regions, Testimonials/Case Studies pages → trustAssets, Contact page → mainCta, About page → description/primaryICP/valueProposition/teamExpertise/foundedYear`;
 
-    const aiResp = await fetch(
+    const aiResp = await openaiFetch({ functionName: "analyze-site", purpose: "site_analysis" },
       "https://api.openai.com/v1/chat/completions",
       {
         method: "POST",

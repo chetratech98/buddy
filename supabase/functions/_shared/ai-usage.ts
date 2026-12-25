@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
 // OpenAI usage dashboard.
 const CHAT_PRICE_PER_MILLION: Record<string, { input: number; output: number }> = {
   "gpt-4o-mini": { input: 0.15, output: 0.6 },
+  "text-embedding-3-small": { input: 0.02, output: 0 },
 };
 
 const IMAGE_PRICE: Record<string, Record<string, number>> = {
@@ -33,7 +34,7 @@ export interface AiUsageEntry {
   userId?: string | null;
   postId?: string | null;
   functionName: string;
-  kind: "chat" | "image";
+  kind: "chat" | "image" | "embedding";
   purpose: string;
   model: string;
   promptTokens?: number;
@@ -67,4 +68,35 @@ export async function logAiUsage(entry: AiUsageEntry): Promise<void> {
   } catch (e) {
     console.warn("[ai-usage] logging error:", e);
   }
+}
+
+/**
+ * fetch for OpenAI chat and embedding calls that records what each one cost.
+ * The response is returned untouched, and logging never affects the call.
+ */
+export async function openaiFetch(
+  context: { functionName: string; purpose: string; userId?: string | null },
+  url: string,
+  init: RequestInit
+): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.ok) {
+    try {
+      const data = await res.clone().json();
+      const model: string = JSON.parse(String(init.body)).model;
+      const promptTokens: number = data.usage?.prompt_tokens ?? 0;
+      const completionTokens: number = data.usage?.completion_tokens ?? 0;
+      await logAiUsage({
+        ...context,
+        kind: url.endsWith("/embeddings") ? "embedding" : "chat",
+        model,
+        promptTokens,
+        completionTokens,
+        estCostUsd: estimateChatCost(model, promptTokens, completionTokens),
+      });
+    } catch (e) {
+      console.warn("[ai-usage] could not read usage:", e);
+    }
+  }
+  return res;
 }

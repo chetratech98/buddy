@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { getCaller, unauthorized } from "../_shared/auth.ts";
 /**
  * generate-content-plan
@@ -573,7 +574,7 @@ ${intelligenceContext}
 ${serpContext}`;
 
     // ── Step 3: Generate plan with GPT ────────────────────────────────────────
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+    const aiRes = await openaiFetch({ functionName: "generate-content-plan", purpose: "content_plan" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({

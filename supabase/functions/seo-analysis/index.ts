@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { getCaller, unauthorized } from "../_shared/auth.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -312,7 +313,7 @@ Add qualitative analysis to this data. Return JSON:
 
 Base ALL qualitative analysis on the actual snippets, titles, and domains in the measured data above.${businessContextBlock ? " Where BUSINESS CONTEXT is provided above, make opportunities, quick wins, and recommendations specific to that business (its actual differentiators, ICP, and services) instead of generic SEO advice anyone could give." : ""}`;
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+    const aiRes = await openaiFetch({ functionName: "seo-analysis", purpose: "seo_analysis" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${OPENAI_KEY}`,

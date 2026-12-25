@@ -18,7 +18,17 @@ const PURPOSE_LABELS: Record<string, string> = {
   targeted_fix: "Targeted fix pass",
   featured_image: "Featured image",
   body_image: "In-body image",
+  site_analysis: "Site analysis",
+  content_plan: "Content plan",
+  content_gap: "Content gap check",
+  faq_research: "FAQ research",
+  writing_brief: "Writing brief",
+  seo_analysis: "SERP analysis",
+  serp_layer: "SERP clustering",
+  embedding: "Similarity checks (embeddings)",
 };
+
+const MAX_PAGES = 20;
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 3 : 2)}`;
 
@@ -31,16 +41,23 @@ export function AiSpendCard() {
 
   useEffect(() => {
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    supabase
-      .from("ai_usage_log")
-      .select("function_name, purpose, est_cost_usd, created_at")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(1000)
-      .then(({ data }) => {
-        setRows((data as UsageRow[]) ?? []);
-        setLoading(false);
-      });
+    // The API returns at most 1,000 rows at a time, so page through them.
+    const load = async () => {
+      const all: UsageRow[] = [];
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const { data } = await supabase
+          .from("ai_usage_log")
+          .select("function_name, purpose, est_cost_usd, created_at")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .range(page * 1000, page * 1000 + 999);
+        all.push(...((data as UsageRow[]) ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      setRows(all);
+      setLoading(false);
+    };
+    load();
   }, []);
 
   const summary = useMemo(() => {
@@ -59,7 +76,7 @@ export function AiSpendCard() {
       posts,
       avgPerPost: posts > 0 ? blogCost / posts : null,
       breakdown: [...byPurpose.entries()].sort((a, b) => b[1].cost - a[1].cost),
-      capped: rows.length >= 1000,
+      capped: rows.length >= MAX_PAGES * 1000,
     };
   }, [rows]);
 
@@ -70,8 +87,8 @@ export function AiSpendCard() {
           <DollarSign size={18} /> Estimated AI spend (last 30 days)
         </CardTitle>
         <CardDescription>
-          Estimated from logged OpenAI calls in generate-blog and generate-post-images — not billing data.
-          {summary.capped && " Showing the most recent 1,000 calls only."}
+          Estimated from logged OpenAI calls — not billing data. SerpAPI and Firecrawl are billed separately.
+          {summary.capped && " Showing the most recent 20,000 calls only."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -91,7 +108,7 @@ export function AiSpendCard() {
                 <p className="text-2xl font-bold">{summary.posts}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">≈ Cost per post</p>
+                <p className="text-xs text-muted-foreground">≈ Writing + images per post</p>
                 <p className="text-2xl font-bold">{summary.avgPerPost === null ? "—" : usd(summary.avgPerPost)}</p>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { openaiFetch } from "../_shared/ai-usage.ts";
 import { getCaller, unauthorized } from "../_shared/auth.ts";
 /**
  * serp-layer — Auto Blog SaaS SERP Intelligence Pipeline
@@ -483,7 +484,7 @@ serve(async (req) => {
       return t;
     }).join("\n");
 
-    const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
+    const aiRes = await openaiFetch({ functionName: "serp-layer", purpose: "serp_layer" }, "https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
