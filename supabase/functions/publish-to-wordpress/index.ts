@@ -1,3 +1,4 @@
+import { markdownToHtml } from "../_shared/markdown.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isUrlSafeToFetch } from "../_shared/scraping.ts";
@@ -118,7 +119,7 @@ serve(async (req) => {
       publishedAt: post.published_at,
       authorName: profile?.display_name,
     });
-    const contentWithSchema = `${post.content}\n\n${schemaScriptTag(schemas)}`;
+    const contentWithSchema = `${markdownToHtml(post.content ?? "")}\n\n${schemaScriptTag(schemas)}`;
 
     // Resolve the post's plain category/tags into WP taxonomy term IDs —
     // creating the term in WP if it doesn't already exist. Never blocks

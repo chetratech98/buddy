@@ -70,8 +70,9 @@ serve(async (req) => {
         metadata: { supabase_user_id: user.id },
       });
       customerId = customer.id;
-      // Save immediately so the webhook can find this user
-      await supabase
+      // Save immediately so the webhook can find this user. Service role:
+      // users cannot write billing columns themselves.
+      await createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")
         .from("profiles")
         .update({ stripe_customer_id: customerId })
         .eq("user_id", user.id);

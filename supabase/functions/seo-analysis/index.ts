@@ -1,3 +1,4 @@
+import { getCaller, unauthorized } from "../_shared/auth.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import {
@@ -54,6 +55,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
+
+  if (!(await getCaller(req))) return unauthorized(corsHeaders);
 
   const jsonResponse = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {

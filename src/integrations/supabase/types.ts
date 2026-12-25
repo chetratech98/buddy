@@ -448,7 +448,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      accept_invite: { Args: { p_token: string }; Returns: string }
+      get_invite: {
+        Args: { p_token: string }
+        Returns: { org_name: string; invited_email: string; role: string; expires_at: string }[]
+      }
     }
     Enums: {
       [_ in never]: never

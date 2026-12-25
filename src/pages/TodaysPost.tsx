@@ -21,6 +21,8 @@ import ReactMarkdown from "react-markdown";
 import { exportAsMarkdown, exportAsHTML } from "@/lib/export-utils";
 
 import { PageShell } from "@/components/PageShell";
+import { publishPostNow, describePublishResult } from "@/lib/publishNow";
+import { pendingPlatforms } from "@/lib/publishTargets";
 
 // Typed shape for a single content plan item
 interface ContentPlanItem {
@@ -41,6 +43,10 @@ interface ExistingPost {
   status: string;
   og_image_prompt?: string;
   featured_image_url?: string | null;
+  platform_wordpress?: boolean | null;
+  platform_medium?: boolean | null;
+  platform_status?: unknown;
+  published_at?: string | null;
 }
 
 const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -89,6 +95,8 @@ const TodaysPost = () => {
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [niche, setNiche] = useState("");
   const [publishDaysOfWeek, setPublishDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [contentLanguage, setContentLanguage] = useState("English");
+  const [connected, setConnected] = useState({ wordpress: false, medium: false });
 
   useEffect(() => {
     if (!user) return;
@@ -103,7 +111,7 @@ const TodaysPost = () => {
       const todayEnd = new Date();
       todayEnd.setHours(23, 59, 59, 999);
 
-      const [planRes, postsRes, profileRes] = await Promise.all([
+      const [planRes, postsRes, profileRes, siteRes] = await Promise.all([
         supabase
           .from("content_plans")
           .select("*")
@@ -119,8 +127,15 @@ const TodaysPost = () => {
           .lte("created_at", todayEnd.toISOString()),
         supabase
           .from("profiles")
-          .select("niche, keywords, org_goals, org_vision, publish_days_of_week")
+          .select("niche, keywords, org_goals, org_vision, publish_days_of_week, content_language, wp_url, wp_username, medium_integration_token, medium_author_id")
           .eq("user_id", user!.id)
+          .maybeSingle(),
+        supabase
+          .from("wordpress_sites")
+          .select("id")
+          .eq("user_id", user!.id)
+          .is("org_id", null)
+          .eq("is_default", true)
           .maybeSingle(),
       ]);
 
@@ -136,7 +151,14 @@ const TodaysPost = () => {
         setFeaturedImageUrl(post.featured_image_url || null);
       }
 
-      if (profileRes.data?.niche) setNiche(profileRes.data.niche);
+      const profile = profileRes.data;
+      if (profile?.niche) setNiche(profile.niche);
+      if (profile?.content_language) setContentLanguage(profile.content_language);
+      // Same precedence as publishing itself: default site, else profile fields.
+      setConnected({
+        wordpress: Boolean(siteRes.data) || Boolean(profile?.wp_url && profile?.wp_username),
+        medium: Boolean(profile?.medium_integration_token && profile?.medium_author_id),
+      });
       const userPublishDays = (profileRes.data?.publish_days_of_week as number[] | undefined) ?? [0, 1, 2, 3, 4, 5, 6];
       setPublishDaysOfWeek(userPublishDays);
 
@@ -173,6 +195,7 @@ const TodaysPost = () => {
           contentType: todayItem.type,
           contentPlanBrief: todayItem.description || "",
           niche,
+          language: contentLanguage,
         },
       });
       if (error) throw error;
@@ -236,19 +259,61 @@ const TodaysPost = () => {
     if (!existingPost || !user) return;
     setSaving(true);
     try {
+      const edits = { title, excerpt, content, keywords, og_image_prompt: ogImagePrompt };
+      const targets = pendingPlatforms(connected, existingPost.platform_status);
+      const deliver = status === "published" && (targets.wordpress || targets.medium);
+
+      // When delivering externally, publish-now sets the status itself; only
+      // the platform flags tell it where to send.
       const { error } = await supabase
         .from("blog_posts")
-        .update({ title, excerpt, content, keywords, og_image_prompt: ogImagePrompt, status })
+        .update(
+          deliver
+            ? { ...edits, platform_wordpress: targets.wordpress, platform_medium: targets.medium }
+            : { ...edits, status, ...(status === "published" && !existingPost.published_at && { published_at: new Date().toISOString() }) }
+        )
+        .eq("id", existingPost.id);
+      if (error) throw error;
+
+      if (!deliver) {
+        setExistingPost({ ...existingPost, ...edits, status });
+        toast({
+          title: status === "published" ? "Marked as published" : "Saved!",
+          description:
+            status !== "published" ? "Draft saved."
+            : connected.wordpress || connected.medium ? "It was already sent to your connected platforms."
+            : "No publishing platform is connected, so nothing was sent anywhere.",
+        });
+        return;
+      }
+
+      // Posts held for review have no images yet (best-effort, never blocks).
+      if (existingPost.status === "review") {
+        await supabase.functions
+          .invoke("generate-post-images", { body: { postId: existingPost.id } })
+          .catch((e) => console.warn("Image backfill failed:", e));
+      }
+
+      const result = describePublishResult(await publishPostNow(existingPost.id));
+
+      // Keep the toggles reflecting every platform this post belongs to.
+      await supabase
+        .from("blog_posts")
+        .update({
+          platform_wordpress: targets.wordpress || Boolean(existingPost.platform_wordpress),
+          platform_medium: targets.medium || Boolean(existingPost.platform_medium),
+        })
         .eq("id", existingPost.id);
 
-      if (error) throw error;
-      setExistingPost({ ...existingPost, title, excerpt, content, keywords, og_image_prompt: ogImagePrompt, status });
-      toast({
-        title: status === "published" ? "Published!" : "Saved!",
-        description: status === "published" ? "Your blog post is now published." : "Draft saved.",
-      });
+      const { data: fresh } = await supabase.from("blog_posts").select("*").eq("id", existingPost.id).single();
+      if (fresh) {
+        setExistingPost(fresh);
+        setContent(fresh.content);
+        setFeaturedImageUrl(fresh.featured_image_url || null);
+      }
+      toast({ title: result.title, description: result.description, variant: result.hasFailure ? "destructive" : "default" });
     } catch (e: any) {
-      toast({ title: "Save failed", description: e.message, variant: "destructive" });
+      toast({ title: status === "published" ? "Publish failed" : "Save failed", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -328,6 +393,14 @@ const TodaysPost = () => {
           Today isn't one of your scheduled publishing days ({publishDaysOfWeek.slice().sort().map((d) => WEEKDAY_NAMES[d]).join(", ")}) —
           automatic generation will skip today, but you can still generate manually below.
         </div>
+      )}
+
+      {existingPost && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          {connected.wordpress || connected.medium
+            ? `Publish sends this post to ${[connected.wordpress && "WordPress", connected.medium && "Medium"].filter(Boolean).join(" and ")}.`
+            : "No publishing platform is connected. Publish only marks the post as published here."}
+        </p>
       )}
 
       {/* No content plan */}

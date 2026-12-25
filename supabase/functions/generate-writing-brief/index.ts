@@ -1,3 +1,4 @@
+import { getCaller, unauthorized } from "../_shared/auth.ts";
 /**
  * generate-writing-brief
  *
@@ -20,6 +21,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  if (!(await getCaller(req))) return unauthorized(corsHeaders);
 
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {

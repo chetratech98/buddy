@@ -1,4 +1,4 @@
-import { ArrowRight, Sparkles, Twitter, Linkedin, Github } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 const footerLinks = {
@@ -6,25 +6,6 @@ const footerLinks = {
     { label: "Features",     href: "#features" },
     { label: "How It Works", href: "#how-it-works" },
     { label: "Pricing",      href: "#pricing" },
-    { label: "Changelog",    href: "#" },
-  ],
-  Resources: [
-    { label: "Documentation", href: "#" },
-    { label: "Blog",          href: "#" },
-    { label: "Case Studies",  href: "#" },
-    { label: "API Reference", href: "#" },
-  ],
-  Company: [
-    { label: "About",     href: "#" },
-    { label: "Careers",   href: "#" },
-    { label: "Contact",   href: "#" },
-    { label: "Press Kit", href: "#" },
-  ],
-  Legal: [
-    { label: "Privacy Policy",   href: "#" },
-    { label: "Terms of Service", href: "#" },
-    { label: "Cookie Policy",    href: "#" },
-    { label: "GDPR",             href: "#" },
   ],
 };
 
@@ -70,7 +51,7 @@ const Footer = () => {
         <div className="max-w-7xl mx-auto px-5 sm:px-6 py-14">
 
           {/* Top row */}
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 sm:gap-10 mb-10">
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 gap-8 sm:gap-10 mb-10">
             {/* Brand */}
             <div className="col-span-2 md:col-span-3 lg:col-span-1">
               <a href="/" className="flex items-center gap-2.5 mb-4">
@@ -87,17 +68,6 @@ const Footer = () => {
               <p className="text-sm text-muted-foreground leading-relaxed max-w-[220px]">
                 AI-powered SEO content that ranks — published to your site every day.
               </p>
-              <div className="flex items-center gap-2 mt-5">
-                {[Twitter, Linkedin, Github].map((Icon, i) => (
-                  <a
-                    key={i}
-                    href="#"
-                    className="w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/30 transition-all duration-150"
-                  >
-                    <Icon size={13} />
-                  </a>
-                ))}
-              </div>
             </div>
 
             {/* Link columns */}
@@ -127,13 +97,6 @@ const Footer = () => {
             <p className="text-xs text-muted-foreground">
               © 2026 BlitzNova AI. All rights reserved.
             </p>
-            <div className="flex items-center gap-5">
-              {["Privacy", "Terms", "Cookies"].map(l => (
-                <a key={l} href="#" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-                  {l}
-                </a>
-              ))}
-            </div>
           </div>
         </div>
       </div>

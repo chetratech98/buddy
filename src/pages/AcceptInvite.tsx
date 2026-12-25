@@ -29,23 +29,19 @@ const AcceptInvite = () => {
       return;
     }
     const load = async () => {
-      const { data, error } = await supabase
-        .from("organization_members")
-        .select("role, invited_email, invite_expires_at, organizations(name)")
-        .eq("invite_token", token)
-        .is("accepted_at", null)
-        .single();
+      const { data: rows, error } = await supabase.rpc("get_invite", { p_token: token });
+      const data = rows?.[0];
 
       if (error || !data) {
         setFetchError("This invite link is invalid or has already been used.");
         return;
       }
-      if (data.invite_expires_at && new Date(data.invite_expires_at) < new Date()) {
+      if (data.expires_at && new Date(data.expires_at) < new Date()) {
         setFetchError("This invite link has expired. Ask the org admin to send a new one.");
         return;
       }
       setInvite({
-        orgName: (data.organizations as any)?.name ?? "Unknown Organization",
+        orgName: data.org_name ?? "Unknown Organization",
         invitedEmail: data.invited_email,
         role: data.role,
       });
@@ -61,14 +57,7 @@ const AcceptInvite = () => {
     }
 
     setAccepting(true);
-    const { error } = await supabase
-      .from("organization_members")
-      .update({
-        user_id: user.id,
-        accepted_at: new Date().toISOString(),
-      })
-      .eq("invite_token", token)
-      .is("accepted_at", null);
+    const { data: orgId, error } = await supabase.rpc("accept_invite", { p_token: token! });
 
     if (error) {
       toast({ title: "Failed to accept invite", description: error.message, variant: "destructive" });
@@ -81,12 +70,7 @@ const AcceptInvite = () => {
 
     setTimeout(async () => {
       // Switch to the new org and go to dashboard
-      const { data: member } = await supabase
-        .from("organization_members")
-        .select("org_id")
-        .eq("invite_token", token)
-        .single();
-      if (member?.org_id) switchOrg(member.org_id);
+      if (orgId) switchOrg(orgId);
       navigate("/dashboard");
     }, 1500);
   };

@@ -1,3 +1,4 @@
+import { getCaller, unauthorized } from "../_shared/auth.ts";
 /**
  * serp-layer — Auto Blog SaaS SERP Intelligence Pipeline
  *
@@ -327,6 +328,8 @@ function makeDecision(
 serve(async (req) => {
   if (req.method === "OPTIONS")
     return new Response(null, { status: 200, headers: corsHeaders });
+
+  if (!(await getCaller(req))) return unauthorized(corsHeaders);
 
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {

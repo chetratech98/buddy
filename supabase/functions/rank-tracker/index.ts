@@ -1,3 +1,4 @@
+import { getCaller, isCronRequest, unauthorized } from "../_shared/auth.ts";
 /**
  * rank-tracker — daily feedback loop for published posts.
  *
@@ -102,6 +103,11 @@ serve(async (req) => {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
 
+  // The scheduled job may check every account; a signed-in user only their own.
+  const fromCron = await isCronRequest(req);
+  const caller = fromCron ? null : await getCaller(req);
+  if (!fromCron && !caller) return unauthorized(corsHeaders);
+
   const jsonResponse = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
       status,
@@ -125,6 +131,7 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     targetUserId = typeof body?.user_id === "string" ? body.user_id : null;
   } catch { /* ignore */ }
+  if (caller) targetUserId = caller.id;
 
   try {
     // ── 1. Fetch published posts that have keywords ───────────────────────────

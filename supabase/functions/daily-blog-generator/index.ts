@@ -1,3 +1,4 @@
+import { isCronRequest, unauthorized } from "../_shared/auth.ts";
 /**
  * daily-blog-generator — automatically writes one blog post per day from
  * each user's active 30-day content plan, so users don't have to manually
@@ -96,6 +97,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
   }
+
+  if (!(await isCronRequest(req))) return unauthorized(corsHeaders);
 
   const jsonResponse = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {

@@ -1,3 +1,4 @@
+import { isCronRequest, unauthorized } from "../_shared/auth.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveWpPassword, type WpCredentialProfile } from "../_shared/wp-crypto.ts";
@@ -5,6 +6,7 @@ import { uploadFeaturedImageToWordPress } from "../_shared/wp-media.ts";
 import { buildPostSchemas, schemaScriptTag } from "../_shared/schema.ts";
 import { resolveWpTermIds } from "../_shared/wp-taxonomy.ts";
 import { publishToMedium } from "../_shared/medium-publish.ts";
+import { markdownToHtml } from "../_shared/markdown.ts";
 import { resolveWpSiteCredentials } from "../_shared/wp-site-resolver.ts";
 
 const corsHeaders = {
@@ -15,22 +17,6 @@ const corsHeaders = {
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
-
-/** Convert markdown to basic HTML for platforms that need it */
-function markdownToHtml(md: string): string {
-  return md
-    .replace(/^### (.+)$/gm, "<h3>$1</h3>")
-    .replace(/^## (.+)$/gm, "<h2>$1</h2>")
-    .replace(/^# (.+)$/gm, "<h1>$1</h1>")
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/`(.+?)`/g, "<code>$1</code>")
-    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>')
-    .replace(/^- (.+)$/gm, "<li>$1</li>")
-    .replace(/(<li>.*<\/li>)/s, "<ul>$1</ul>")
-    .replace(/\n\n/g, "</p><p>")
-    .replace(/^(?!<[h|u|p|l])(.+)$/gm, "<p>$1</p>");
-}
 
 /** Retry a fetch up to maxRetries times with exponential back-off */
 async function fetchWithRetry(
@@ -142,6 +128,8 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
+
+  if (!(await isCronRequest(req))) return unauthorized(corsHeaders);
 
   const admin = createClient(
     Deno.env.get("SUPABASE_URL") ?? "",
