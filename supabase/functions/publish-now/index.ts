@@ -124,7 +124,8 @@ serve(async (req) => {
       }
     }
 
-    if (post.platform_medium) {
+    // Medium has no update API: never post the same article twice.
+    if (post.platform_medium && !post.platform_status?.medium?.published) {
       try {
         const { data: profile } = await supabase
           .from("profiles")

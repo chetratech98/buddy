@@ -4,14 +4,14 @@ export interface PlatformFlags {
 }
 
 /**
- * Which platforms a one-click "Publish" should send to: everything connected,
- * minus anything this post was already delivered to (publishing again would
- * create a duplicate article there).
+ * Which platforms a one-click "Publish" should send to. WordPress always:
+ * an earlier delivery is updated in place. Medium only once — it has no
+ * update API, so sending again would create a duplicate article.
  */
 export function pendingPlatforms(connected: PlatformFlags, platformStatus: unknown): PlatformFlags {
-  const status = (platformStatus ?? {}) as { wordpress?: { published?: boolean }; medium?: { published?: boolean } };
+  const status = (platformStatus ?? {}) as { medium?: { published?: boolean } };
   return {
-    wordpress: connected.wordpress && !status.wordpress?.published,
+    wordpress: connected.wordpress,
     medium: connected.medium && !status.medium?.published,
   };
 }

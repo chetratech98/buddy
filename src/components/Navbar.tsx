@@ -13,6 +13,7 @@ const navLinks = [
   { label: "SERP Analysis",href: "/seo-analysis",  isRoute: true,  authOnly: true,  guestOnly: false },
   { label: "Content Plan", href: "/content-plan",  isRoute: true,  authOnly: true,  guestOnly: false },
   { label: "Today's Blog", href: "/todays-blog",   isRoute: true,  authOnly: true,  guestOnly: false },
+  { label: "Calendar",     href: "/calendar",      isRoute: true,  authOnly: true,  guestOnly: false },
 ];
 
 /* ── Org Switcher ── */

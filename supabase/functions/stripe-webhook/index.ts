@@ -5,7 +5,7 @@ import Stripe from "https://esm.sh/stripe@14";
 const PLAN_DETAILS: Record<string, { tier: string; quota: number }> = {
   basic: { tier: "basic", quota: 15 },
   standard: { tier: "standard", quota: 30 },
-  free: { tier: "free", quota: 30 },
+  free: { tier: "free", quota: 5 },
 };
 
 function getPlanDetails(plan: string) {
@@ -73,7 +73,7 @@ serve(async (req) => {
           quota_reset_date: resetDate.toISOString(),
         }).eq("user_id", userId);
 
-        if (error) console.error("[stripe-webhook] Failed to update profile:", error);
+        if (error) throw error; // 500 makes Stripe retry
         else console.log(`[stripe-webhook] checkout.session.completed: user ${userId} → ${tier}`);
         break;
       }
@@ -93,7 +93,7 @@ serve(async (req) => {
           subscription_status: "active",
         }).eq("stripe_customer_id", customerId);
 
-        if (error) console.error("[stripe-webhook] Failed to reset quota:", error);
+        if (error) throw error;
         else console.log(`[stripe-webhook] invoice.payment_succeeded: quota reset for ${customerId}`);
         break;
       }
@@ -114,7 +114,7 @@ serve(async (req) => {
           posts_quota_monthly: quota,
         }).eq("stripe_customer_id", customerId);
 
-        if (error) console.error("[stripe-webhook] Failed to update subscription:", error);
+        if (error) throw error;
         else console.log(`[stripe-webhook] subscription.updated: ${customerId} → ${tier} (${subscription.status})`);
         break;
       }
@@ -130,7 +130,7 @@ serve(async (req) => {
           posts_quota_monthly: 5,
         }).eq("stripe_customer_id", customerId);
 
-        if (error) console.error("[stripe-webhook] Failed to downgrade:", error);
+        if (error) throw error;
         else console.log(`[stripe-webhook] subscription.deleted: ${customerId} downgraded to free`);
         break;
       }

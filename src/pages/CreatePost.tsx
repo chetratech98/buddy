@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -167,6 +167,7 @@ const PRIORITY_CLASSES: Record<string, string> = {
 const CreatePost = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
 
   // Prompt step
@@ -200,7 +201,10 @@ const CreatePost = () => {
   const [seoDescription, setSeoDescription] = useState("");
   const [ogImagePrompt, setOgImagePrompt] = useState("");
   const [featuredImageUrl, setFeaturedImageUrl] = useState<string | null>(null);
-  const [scheduledAt, setScheduledAt] = useState<Date | null>(null);
+  // Pre-filled when arriving from a date picked on the Content Calendar.
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(
+    () => (location.state as { publishDate?: Date } | null)?.publishDate ?? null
+  );
   const [platformWordpress, setPlatformWordpress] = useState(false);
   const [platformMedium, setPlatformMedium] = useState(false);
 
@@ -232,8 +236,8 @@ const CreatePost = () => {
       .eq("user_id", user.id)
       .single()
       .then(({ data }) => {
-        if (data?.keywords?.length) setKeywords(data.keywords.join(", "));
-        if (data?.niche && !topic) setTopic(`Write about ${data.niche}`);
+        if (data?.keywords?.length) setKeywords((typed) => typed || data.keywords.join(", "));
+        if (data?.niche) setTopic((typed) => typed || `Write about ${data.niche}`);
         if (data?.content_language && !languageTouchedRef.current) setLanguage(data.content_language);
       });
   }, [user]);

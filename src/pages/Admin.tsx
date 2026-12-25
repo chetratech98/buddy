@@ -242,10 +242,7 @@ const Admin = () => {
 
     setChangingRoleFor(targetProfile.id);
     try {
-      const { error } = await supabase
-        .from("profiles")
-        .update({ role: newRole })
-        .eq("id", targetProfile.id);
+      const { error } = await supabase.rpc("set_user_role", { p_profile_id: targetProfile.id, p_role: newRole });
       if (error) throw error;
 
       setProfiles((prev) => prev.map((p) => (p.id === targetProfile.id ? { ...p, role: newRole } : p)));

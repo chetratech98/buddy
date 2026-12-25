@@ -144,6 +144,18 @@ interface BlogPost {
 // ─────────────────────────────────────────────────────────────────────────────
 // Main handler
 // ─────────────────────────────────────────────────────────────────────────────
+/** Returns a quota slot after a failed generation. Never throws. */
+async function refundQuotaSlot(userId: string): Promise<void> {
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+    const { data } = await admin.from("profiles").select("posts_used_this_month").eq("user_id", userId).single();
+    const used = (data as { posts_used_this_month?: number } | null)?.posts_used_this_month ?? 0;
+    if (used > 0) await admin.from("profiles").update({ posts_used_this_month: used - 1 }).eq("user_id", userId);
+  } catch (e) {
+    console.warn("[generate-blog] Could not refund quota slot:", e);
+  }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -154,6 +166,9 @@ serve(async (req) => {
       status,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
+  // Set once a quota slot is taken, so a failed run can give it back.
+  let quotaTakenFor: string | null = null;
 
   try {
     // ── Auth ──────────────────────────────────────────────────────────────────
@@ -216,6 +231,9 @@ serve(async (req) => {
 
     // ── Quota check ───────────────────────────────────────────────────────────
     if (!isRegenerate) {
+      // Reject a bad request before it costs a slot.
+      if (typeof body.topic !== "string" || !body.topic.trim()) return jsonResponse({ error: "Topic is required" }, 400);
+
       const { data: quotaProfile, error: quotaError } = await supabase
         .from("profiles")
         .select("posts_used_this_month, posts_quota_monthly")
@@ -232,7 +250,10 @@ serve(async (req) => {
           }, 200);
         }
         // Increment usage counter before generation (prevents races)
-        await supabase.rpc("check_and_increment_quota", { p_user_id: userId });
+        const { data: allowed, error: takeError } = await supabase.rpc("check_and_increment_quota", { p_user_id: userId });
+        if (takeError) throw takeError;
+        if (allowed === false) return jsonResponse({ error: "quota_exceeded", message: "You've reached your monthly post limit." }, 200);
+        quotaTakenFor = userId;
       }
     }
 
@@ -746,6 +767,7 @@ Return ONLY valid JSON in the same format: { title, excerpt, content, keywords, 
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown_error";
     console.error("[generate-blog] Fatal error:", msg);
+    if (quotaTakenFor) await refundQuotaSlot(quotaTakenFor);
 
     if (msg === "RATE_LIMIT") {
       return jsonResponse({ error: "Rate limit exceeded. Please try again in a moment." }, 429);

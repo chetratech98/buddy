@@ -207,7 +207,7 @@ const Dashboard = () => {
     try {
       const { data: posts, error } = await supabase
         .from("blog_posts")
-        .select("status, created_at, title, content, keywords, seo_description")
+        .select("id, status, created_at, title, content, keywords, seo_description")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 

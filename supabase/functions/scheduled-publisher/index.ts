@@ -7,6 +7,7 @@ import { buildPostSchemas, schemaScriptTag } from "../_shared/schema.ts";
 import { resolveWpTermIds } from "../_shared/wp-taxonomy.ts";
 import { publishToMedium } from "../_shared/medium-publish.ts";
 import { markdownToHtml } from "../_shared/markdown.ts";
+import { wpPostEndpoint } from "../_shared/wp-post.ts";
 import { resolveWpSiteCredentials } from "../_shared/wp-site-resolver.ts";
 
 const corsHeaders = {
@@ -57,7 +58,7 @@ async function publishToWordPress(
   if ("error" in resolved) throw new Error(resolved.error);
   const wp_app_password = resolved.password;
 
-  const apiUrl = `${wp_url.replace(/\/$/, "")}/wp-json/wp/v2/posts`;
+  const endpoint = wpPostEndpoint(wp_url, post.platform_status);
   const auth   = btoa(`${wp_username}:${wp_app_password}`);
 
   // Upload the AI-generated featured image into WP's media library first, if
@@ -90,27 +91,26 @@ async function publishToWordPress(
     resolveWpTermIds(postTags, "tags", wp_url, wp_username, wp_app_password),
   ]);
 
-  const res = await fetchWithRetry(
-    apiUrl,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Basic ${auth}`,
-      },
-      body: JSON.stringify({
-        title:   post.title,
-        content: contentWithSchema,
-        excerpt: post.excerpt ?? "",
-        status:  "publish",
-        ...(post.seo_title       && { meta: { _yoast_wpseo_title: post.seo_title } }),
-        ...(post.seo_description && { meta: { _yoast_wpseo_metadesc: post.seo_description } }),
-        ...(featuredMediaId      && { featured_media: featuredMediaId }),
-        ...(categoryIds.length > 0 && { categories: categoryIds }),
-        ...(tagIds.length > 0      && { tags: tagIds }),
-      }),
-    }
-  );
+  const request = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Basic ${auth}`,
+    },
+    body: JSON.stringify({
+      title:   post.title,
+      content: contentWithSchema,
+      excerpt: post.excerpt ?? "",
+      status:  "publish",
+      ...(post.seo_title       && { meta: { _yoast_wpseo_title: post.seo_title } }),
+      ...(post.seo_description && { meta: { _yoast_wpseo_metadesc: post.seo_description } }),
+      ...(featuredMediaId      && { featured_media: featuredMediaId }),
+      ...(categoryIds.length > 0 && { categories: categoryIds }),
+      ...(tagIds.length > 0      && { tags: tagIds }),
+    }),
+  };
+  let res = await fetchWithRetry(endpoint.url, request);
+  if (endpoint.isUpdate && res.status === 404) res = await fetchWithRetry(endpoint.createUrl, request);
 
   if (!res.ok) {
     const errText = await res.text();
@@ -235,7 +235,8 @@ serve(async (req) => {
       }
 
       // Step 4: Medium
-      if (post.platform_medium && profile) {
+      // Medium has no update API: never post the same article twice.
+      if (post.platform_medium && profile && !post.platform_status?.medium?.published) {
         try {
           const { mediumId, mediumUrl } = await publishToMedium(
             post as Record<string, unknown>,

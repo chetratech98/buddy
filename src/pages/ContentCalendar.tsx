@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Calendar, dateFnsLocalizer, View, SlotInfo } from "react-big-calendar";
 import { format, parse, startOfWeek, getDay, addDays } from "date-fns";
 import { enUS } from "date-fns/locale";
+import withDragAndDrop from "react-big-calendar/lib/addons/dragAndDrop";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import "react-big-calendar/lib/addons/dragAndDrop/styles.css";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -28,6 +30,8 @@ interface CalendarEvent {
   status: 'draft' | 'review' | 'scheduled' | 'published';
   allDay: boolean;
 }
+
+const DragCalendar = withDragAndDrop<CalendarEvent>(Calendar);
 
 const ContentCalendar = () => {
   const { user } = useAuth();
@@ -79,12 +83,13 @@ const ContentCalendar = () => {
     try {
       const { data: posts, error } = await supabase
         .from('blog_posts')
-        .select('id, title, status, publish_at, created_at')
+        .select('id, title, status, scheduled_at, published_at, created_at')
         .eq('user_id', user.id);
 
-      if (!error && posts) {
+      if (error) throw error;
+      if (posts) {
         const calendarEvents: CalendarEvent[] = posts.map(post => {
-          const date = post.publish_at ? new Date(post.publish_at) : new Date(post.created_at);
+          const date = new Date((post.status === 'published' && post.published_at) || post.scheduled_at || post.created_at);
           return {
             id: post.id,
             title: post.title || 'Untitled',
@@ -127,22 +132,35 @@ const ContentCalendar = () => {
       return;
     }
 
+    if (event.status === 'published') {
+      toast({ title: 'Already published', description: 'Published posts keep their publish date.' });
+      return;
+    }
+    // Keep the original time of day; only the date moves.
+    const moved = new Date(start);
+    moved.setHours(event.start.getHours(), event.start.getMinutes(), 0, 0);
+    // A scheduled post moved into the past would publish straight away.
+    if (event.status === 'scheduled' && moved.getTime() < Date.now()) {
+      toast({ title: "Can't move a scheduled post into the past", variant: 'destructive' });
+      return;
+    }
+
     try {
       const { error } = await supabase
         .from('blog_posts')
-        .update({ publish_at: start.toISOString() })
+        .update({ scheduled_at: moved.toISOString() })
         .eq('id', event.id);
 
       if (error) throw error;
 
       // Update local state
       setEvents(events.map(e => 
-        e.id === event.id ? { ...e, start, end } : e
+        e.id === event.id ? { ...e, start: moved, end: moved } : e
       ));
 
       toast({
         title: 'Post Rescheduled',
-        description: `Moved to ${format(start, 'MMM dd, yyyy')}`
+        description: `Moved to ${format(moved, 'MMM dd, yyyy')}`
       });
     } catch (error: any) {
       toast({
@@ -243,7 +261,7 @@ const ContentCalendar = () => {
 
         {/* Calendar */}
         <div className="bg-background border border-border rounded-lg p-6 calendar-container-height">
-          <Calendar
+          <DragCalendar
             localizer={localizer}
             events={events}
             startAccessor="start"
@@ -255,6 +273,7 @@ const ContentCalendar = () => {
             eventPropGetter={eventStyleGetter}
             selectable
             resizable={false}
+            draggableAccessor={(event) => event.status !== 'published'}
             view={view}
             onView={setView}
             views={['month', 'week', 'day', 'agenda']}
@@ -297,7 +316,7 @@ const ContentCalendar = () => {
                     {selectedEvent && (
                       <button
                         onClick={() => {
-                          navigate('/create-post', { state: { editId: selectedEvent.id } });
+                          navigate(`/posts/${selectedEvent.id}/edit`);
                           setSelectedEvent(null);
                         }}
                         className="btn-primary flex-1"

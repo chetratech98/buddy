@@ -170,7 +170,7 @@ const TodaysPost = () => {
         const cycle = plan.days && plan.days > 0 ? plan.days : 30;
         const todayDay = (eligibleDaysElapsed % cycle) + 1;
 
-        const items = Array.isArray(plan.items) ? (plan.items as ContentPlanItem[]) : [];
+        const items = Array.isArray(plan.items) ? (plan.items as unknown as ContentPlanItem[]) : [];
         const todayContent = items.find((item) => Number(item.day) === todayDay);
         setTodayItem(todayContent ?? null);
         if (plan.tone) setTone(plan.tone);
@@ -260,8 +260,11 @@ const TodaysPost = () => {
     setSaving(true);
     try {
       const edits = { title, excerpt, content, keywords, og_image_prompt: ogImagePrompt };
+      // "Save Draft" on a published post saves the edits without un-publishing it.
+      const publishing = status === "published";
+      if (existingPost.status === "published") status = "published";
       const targets = pendingPlatforms(connected, existingPost.platform_status);
-      const deliver = status === "published" && (targets.wordpress || targets.medium);
+      const deliver = publishing && (targets.wordpress || targets.medium);
 
       // When delivering externally, publish-now sets the status itself; only
       // the platform flags tell it where to send.
@@ -278,9 +281,9 @@ const TodaysPost = () => {
       if (!deliver) {
         setExistingPost({ ...existingPost, ...edits, status });
         toast({
-          title: status === "published" ? "Marked as published" : "Saved!",
+          title: publishing ? "Marked as published" : "Saved!",
           description:
-            status !== "published" ? "Draft saved."
+            !publishing ? "Changes saved."
             : connected.wordpress || connected.medium ? "It was already sent to your connected platforms."
             : "No publishing platform is connected, so nothing was sent anywhere.",
         });

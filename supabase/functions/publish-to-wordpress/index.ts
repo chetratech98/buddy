@@ -1,4 +1,5 @@
 import { markdownToHtml } from "../_shared/markdown.ts";
+import { wpPostEndpoint } from "../_shared/wp-post.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { isUrlSafeToFetch } from "../_shared/scraping.ts";
@@ -152,13 +153,13 @@ serve(async (req) => {
     }
 
     // WordPress REST API endpoint
-    const wpApiUrl = `${safeWpUrl.replace(/\/$/, '')}/wp-json/wp/v2/posts`;
+    const endpoint = wpPostEndpoint(safeWpUrl, post.platform_status);
 
     // Create Basic Auth header
     const authString = btoa(`${wp_username}:${wp_app_password}`);
     
     // Publish to WordPress
-    const wpResponse = await fetch(wpApiUrl, {
+    const send = (url: string) => fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -166,6 +167,9 @@ serve(async (req) => {
       },
       body: JSON.stringify(wpPost),
     });
+    let wpResponse = await send(endpoint.url);
+    // The earlier article was deleted on the site: create it again.
+    if (endpoint.isUpdate && wpResponse.status === 404) wpResponse = await send(endpoint.createUrl);
 
     if (!wpResponse.ok) {
       const errorText = await wpResponse.text();
