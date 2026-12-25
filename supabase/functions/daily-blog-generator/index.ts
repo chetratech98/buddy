@@ -13,7 +13,8 @@ import { isCronRequest, unauthorized } from "../_shared/auth.ts";
  *
  * Workflow (for the first eligible user found):
  *   1. Compute "today's day number" the same way the Today's Blog page does:
- *      days elapsed since the plan's created_at, wrapped into a 1..plan.days cycle.
+ *      publishing days elapsed since the plan's created_at; after plan.days
+ *      the plan is finished and nothing is generated.
  *   2. Look up that day's topic/keyword/brief in plan.items.
  *   3. Skip if a post already exists for this user today (manual generation
  *      earlier today, or an earlier tick of this cron already ran for them).
@@ -84,13 +85,14 @@ function countEligibleDaysBetween(start: Date, end: Date, publishDays: number[])
   return count;
 }
 
-/** Mirrors TodaysPost.tsx's day computation so manual and automated generation always agree. */
-function computeTodayDay(planCreatedAt: string, planLengthDays: number, publishDays: number[]): number {
-  const created = new Date(planCreatedAt);
-  const now = new Date();
-  const eligibleDaysElapsed = countEligibleDaysBetween(created, now, publishDays);
-  const cycle = planLengthDays > 0 ? planLengthDays : 30;
-  return (eligibleDaysElapsed % cycle) + 1;
+/**
+ * Today's topic number, or null once the plan has run out — it runs once, so
+ * topics never repeat. Mirrors planProgress in src/lib/contentPlan.ts.
+ */
+function computeTodayDay(planCreatedAt: string, planLengthDays: number, publishDays: number[]): number | null {
+  const elapsed = countEligibleDaysBetween(new Date(planCreatedAt), new Date(), publishDays);
+  const length = planLengthDays > 0 ? planLengthDays : 30;
+  return elapsed >= length ? null : elapsed + 1;
 }
 
 serve(async (req) => {
@@ -200,6 +202,11 @@ serve(async (req) => {
       }
 
       const todayDay = computeTodayDay(plan.created_at, plan.days ?? 30, publishDays);
+      if (todayDay === null) {
+        skippedNoItemForDay++;
+        results.push({ user_id: userId, status: "skipped_plan_finished" });
+        continue;
+      }
       const items = Array.isArray(plan.items) ? (plan.items as ContentPlanItem[]) : [];
       const todayItem = items.find((item) => Number(item.day) === todayDay);
 

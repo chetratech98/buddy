@@ -373,7 +373,8 @@ export function useContentPlan() {
 
       // Save to DB only when logged in
       if (user) {
-        const id = await savePlanData(newPlan, savedPlanId);
+        // Always a new record: the schedule is counted from its creation date.
+        const id = await savePlanData(newPlan, null);
         setSavedPlanId(id);
       }
 

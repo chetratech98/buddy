@@ -23,6 +23,7 @@ import { exportAsMarkdown, exportAsHTML } from "@/lib/export-utils";
 import { PageShell } from "@/components/PageShell";
 import { publishPostNow, describePublishResult } from "@/lib/publishNow";
 import { pendingPlatforms } from "@/lib/publishTargets";
+import { planProgress } from "@/lib/contentPlan";
 
 // Typed shape for a single content plan item
 interface ContentPlanItem {
@@ -51,26 +52,6 @@ interface ExistingPost {
 
 const WEEKDAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-/**
- * Mirrors daily-blog-generator's countEligibleDaysBetween so the manual
- * "Today's Blog" page and the automated cron always agree on which plan
- * item is "due" — counts only the user's configured publish weekdays
- * elapsed since the plan started, not every calendar day.
- */
-function countEligibleDaysBetween(start: Date, end: Date, publishDays: number[]): number {
-  const days = publishDays.length > 0 ? publishDays : [0, 1, 2, 3, 4, 5, 6];
-  const cur = new Date(start);
-  cur.setHours(0, 0, 0, 0);
-  const endDay = new Date(end);
-  endDay.setHours(0, 0, 0, 0);
-  let count = 0;
-  while (cur < endDay) {
-    cur.setDate(cur.getDate() + 1);
-    if (days.includes(cur.getDay())) count++;
-  }
-  return count;
-}
-
 const TodaysPost = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -96,6 +77,7 @@ const TodaysPost = () => {
   const [niche, setNiche] = useState("");
   const [publishDaysOfWeek, setPublishDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [contentLanguage, setContentLanguage] = useState("English");
+  const [planFinished, setPlanFinished] = useState(false);
   const [connected, setConnected] = useState({ wordpress: false, medium: false });
 
   useEffect(() => {
@@ -164,14 +146,11 @@ const TodaysPost = () => {
 
       if (planRes.data) {
         const plan = planRes.data;
-        const planCreatedAt = new Date(plan.created_at);
-        const now = new Date();
-        const eligibleDaysElapsed = countEligibleDaysBetween(planCreatedAt, now, userPublishDays);
-        const cycle = plan.days && plan.days > 0 ? plan.days : 30;
-        const todayDay = (eligibleDaysElapsed % cycle) + 1;
+        const { day, finished } = planProgress(plan.created_at, plan.days, userPublishDays);
+        setPlanFinished(finished);
 
         const items = Array.isArray(plan.items) ? (plan.items as unknown as ContentPlanItem[]) : [];
-        const todayContent = items.find((item) => Number(item.day) === todayDay);
+        const todayContent = items.find((item) => Number(item.day) === day);
         setTodayItem(todayContent ?? null);
         if (plan.tone) setTone(plan.tone);
       }
@@ -406,8 +385,22 @@ const TodaysPost = () => {
         </p>
       )}
 
+      {/* Plan used up */}
+      {planFinished && !existingPost && (
+        <div className="card-elevated p-12 text-center">
+          <CalendarCheck size={48} className="text-muted-foreground/30 mx-auto mb-4" />
+          <h2 className="text-xl font-semibold mb-2">Your content plan is finished</h2>
+          <p className="text-muted-foreground mb-6">
+            Every day in it has passed, so daily posts are paused. Create a new plan to continue.
+          </p>
+          <button onClick={() => navigate("/content-plan")} className="btn-primary inline-flex px-6">
+            Create a new plan
+          </button>
+        </div>
+      )}
+
       {/* No content plan */}
-      {!todayItem && !existingPost && (
+      {!todayItem && !existingPost && !planFinished && (
         <div className="card-elevated p-12 text-center">
           <CalendarCheck size={48} className="text-muted-foreground/30 mx-auto mb-4" />
           <h2 className="text-xl font-semibold mb-2">No Content Plan Found</h2>

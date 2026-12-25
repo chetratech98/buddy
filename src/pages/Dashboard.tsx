@@ -7,6 +7,7 @@ import {
   ArrowUp, ArrowDown, Minus, RefreshCw, BarChart3, AlertTriangle, TrendingDown,
 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
+import { PlanFinishedNotice } from "@/components/content-plan/PlanFinishedNotice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
@@ -314,6 +315,7 @@ const Dashboard = () => {
   return (
     <PageShell>
       <div className="space-y-8">
+        <PlanFinishedNotice />
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-3xl font-bold mb-2">Analytics Dashboard</h1>

@@ -20,6 +20,7 @@ import {
 
 import { PageShell } from "@/components/PageShell";
 import { useContentPlan } from "@/components/content-plan/useContentPlan";
+import { PlanFinishedNotice } from "@/components/content-plan/PlanFinishedNotice";
 import { InputSources } from "@/components/content-plan/InputSources";
 import { PlanItem } from "@/components/content-plan/PlanItem";
 import { GenerationProgress } from "@/components/content-plan/GenerationProgress";
@@ -99,6 +100,9 @@ const ContentPlan = () => {
           </div>
         </div>
 
+
+        {/* Keyed so it re-checks after a new plan is saved */}
+        <PlanFinishedNotice key={savedPlanId ?? "none"} />
 
         {/* Generation Progress */}
         <GenerationProgress progress={generationProgress} visible={generating} />
