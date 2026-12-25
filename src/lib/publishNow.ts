@@ -9,6 +9,8 @@ export interface PlatformResult {
 export interface PublishNowResult {
   wordpress?: PlatformResult;
   medium?: PlatformResult;
+  /** False when nothing was delivered and the post went back to draft. */
+  live?: boolean;
 }
 
 /**
@@ -46,7 +48,7 @@ export function describePublishResult(result: PublishNowResult): { title: string
     return { title: "Post published!", description: "", hasFailure: false };
   }
   return {
-    title: hasFailure ? "Published, with issues" : "Published!",
+    title: !hasFailure ? "Published!" : result.live === false ? "Not published — saved as draft" : "Published, with issues",
     description: parts.join(" — "),
     hasFailure,
   };

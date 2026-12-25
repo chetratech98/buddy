@@ -8,6 +8,7 @@ import { resolveWpTermIds } from "../_shared/wp-taxonomy.ts";
 import { publishToMedium } from "../_shared/medium-publish.ts";
 import { markdownToHtml } from "../_shared/markdown.ts";
 import { wpPostEndpoint } from "../_shared/wp-post.ts";
+import { recordFailure, shouldDeliver, afterScheduledRun, isLive, RETRY_MINUTES, type DeliveryStatus, type Platform } from "../_shared/delivery.ts";
 import { resolveWpSiteCredentials } from "../_shared/wp-site-resolver.ts";
 
 const corsHeaders = {
@@ -185,13 +186,14 @@ serve(async (req) => {
         .eq("user_id", post.user_id)
         .single();
 
-      const platformStatus: Record<string, unknown> = { ...(post.platform_status ?? {}) };
+      let platformStatus: DeliveryStatus = { ...(post.platform_status ?? {}) };
+      const failed: Platform[] = [];
       // Prefer the WordPress URL as canonical (primary self-hosted site);
       // falls back to Medium's URL if only that platform is published to.
       let canonicalUrl: string | undefined;
 
       // Step 3: WordPress
-      if (post.platform_wordpress) {
+      if (post.platform_wordpress && shouldDeliver(post.platform_status, "wordpress")) {
         try {
           const site = await resolveWpSiteCredentials(admin, {
             userId: post.user_id,
@@ -225,6 +227,8 @@ serve(async (req) => {
           const msg = wpErr instanceof Error ? wpErr.message : String(wpErr);
           console.error(`[scheduler] WordPress failed for ${post.id}:`, msg);
           platformResults.wordpress = { status: "error", error: msg };
+          platformStatus = recordFailure(platformStatus, "wordpress", msg);
+          failed.push("wordpress");
           await admin.from("publishing_logs").insert({
             post_id:  post.id,
             platform: "wordpress",
@@ -235,8 +239,7 @@ serve(async (req) => {
       }
 
       // Step 4: Medium
-      // Medium has no update API: never post the same article twice.
-      if (post.platform_medium && profile && !post.platform_status?.medium?.published) {
+      if (post.platform_medium && profile && shouldDeliver(post.platform_status, "medium")) {
         try {
           const { mediumId, mediumUrl } = await publishToMedium(
             post as Record<string, unknown>,
@@ -262,6 +265,8 @@ serve(async (req) => {
           const msg = mErr instanceof Error ? mErr.message : String(mErr);
           console.error(`[scheduler] Medium failed for ${post.id}:`, msg);
           platformResults.medium = { status: "error", error: msg };
+          platformStatus = recordFailure(platformStatus, "medium", msg);
+          failed.push("medium");
           await admin.from("publishing_logs").insert({
             post_id:  post.id,
             platform: "medium",
@@ -282,7 +287,20 @@ serve(async (req) => {
           .eq("id", post.id);
       }
 
-      platformResults.internal = { status: "success" };
+      // Never leave a post looking published when it didn't get there.
+      const outcome = afterScheduledRun(platformStatus, failed);
+      if (outcome !== "published") {
+        const { error: revertError } = await admin
+          .from("blog_posts")
+          .update({
+            status: outcome === "retry" ? "scheduled" : "draft",
+            ...(outcome === "retry" && { scheduled_at: new Date(Date.now() + RETRY_MINUTES * 60_000).toISOString() }),
+            ...(!isLive(platformStatus) && { published_at: null }),
+          })
+          .eq("id", post.id);
+        if (revertError) console.error(`[scheduler] Could not update ${post.id} after failure:`, revertError);
+      }
+      platformResults.internal = { status: outcome === "published" ? "success" : outcome };
       results.push({ postId: post.id, title: post.title, platforms: platformResults });
     }
 

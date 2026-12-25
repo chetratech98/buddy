@@ -21,6 +21,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { publishToMedium } from "../_shared/medium-publish.ts";
+import { recordFailure, isLive, type DeliveryStatus } from "../_shared/delivery.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -178,7 +179,22 @@ serve(async (req) => {
       }
     }
 
-    return jsonResponse({ success: true, results });
+    // Record why anything failed, and don't call a post published if it
+    // isn't live anywhere.
+    const failed = (["wordpress", "medium"] as const).filter((p) => results[p]?.success === false);
+    let live = true;
+    if (failed.length > 0) {
+      const { data: current } = await supabase.from("blog_posts").select("platform_status").eq("id", postId).single();
+      let status: DeliveryStatus = { ...(current?.platform_status ?? {}) };
+      for (const p of failed) status = recordFailure(status, p, results[p]?.error ?? "Delivery failed");
+      live = isLive(status);
+      await supabase
+        .from("blog_posts")
+        .update({ platform_status: status, ...(!live && { status: "draft", published_at: null }) })
+        .eq("id", postId);
+    }
+
+    return jsonResponse({ success: true, results: { ...results, live } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("[publish-now] Fatal error:", msg);

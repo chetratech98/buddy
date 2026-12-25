@@ -35,6 +35,15 @@ interface BlogPost {
   scheduled_at?: string | null;
   published_at?: string | null;
   created_at: string;
+  platform_status?: unknown;
+}
+
+/** Deliveries that failed, so a post is never silently missing from a site. */
+function deliveryErrors(platformStatus: unknown): string[] {
+  const status = (platformStatus ?? {}) as Record<string, { lastError?: string } | undefined>;
+  return ([["wordpress", "WordPress"], ["medium", "Medium"]] as const)
+    .filter(([key]) => status[key]?.lastError)
+    .map(([key, name]) => `Not delivered to ${name}: ${status[key]!.lastError}`);
 }
 
 type StatusFilter = "all" | "draft" | "review" | "scheduled" | "published";
@@ -68,7 +77,7 @@ const ContentManager = () => {
     // can be large; fetched on-demand in handleExport instead.
     const { data, error } = await supabase
       .from("blog_posts")
-      .select("id, title, excerpt, keywords, status, category, tags, scheduled_at, published_at, created_at")
+      .select("id, title, excerpt, keywords, status, category, tags, scheduled_at, published_at, created_at, platform_status")
       .eq("user_id", user!.id)
       .order("created_at", { ascending: false });
 
@@ -102,7 +111,7 @@ const ContentManager = () => {
       const result = await publishPostNow(post.id);
       const { title, description, hasFailure } = describePublishResult(result);
       toast({ title, description, variant: hasFailure ? "destructive" : "default" });
-      setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, status: "published", published_at: new Date().toISOString() } : p)));
+      await fetchPosts(); // a failed delivery sends the post back to draft
     } catch (e) {
       toast({
         title: "Couldn't approve post",
@@ -263,6 +272,12 @@ const ContentManager = () => {
                   {post.excerpt && (
                     <p className="text-muted-foreground text-sm mt-1 line-clamp-2">{post.excerpt}</p>
                   )}
+                  {deliveryErrors(post.platform_status).map((message) => (
+                    <p key={message} className="flex items-start gap-1.5 text-xs text-destructive mt-2">
+                      <AlertTriangle size={13} className="shrink-0 mt-0.5" />
+                      <span className="line-clamp-2">{message}</span>
+                    </p>
+                  ))}
                   <div className="flex items-center gap-3 mt-3 flex-wrap">
                     <span className={cn("inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full", meta.colorClass)}>
                       <Icon size={12} />
