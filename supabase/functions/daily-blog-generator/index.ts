@@ -12,10 +12,9 @@ import { isCronRequest, unauthorized } from "../_shared/auth.ts";
  * generates for the next user still due today.
  *
  * Workflow (for the first eligible user found):
- *   1. Compute "today's day number" the same way the Today's Blog page does:
- *      publishing days elapsed since the plan's created_at; after plan.days
- *      the plan is finished and nothing is generated.
- *   2. Look up that day's topic/keyword/brief in plan.items.
+ *   1. Take the first topic in the plan that hasn't been written yet. A plan
+ *      lasts until all its topics are written; then nothing is generated.
+ *   2. Publishing weekdays decide whether anything runs today.
  *   3. Skip if a post already exists for this user today (manual generation
  *      earlier today, or an earlier tick of this cron already ran for them).
  *   4. Call generate-blog (impersonating the user via a dedicated
@@ -61,38 +60,20 @@ interface ContentPlanRow {
   days: number | null;
   items: unknown;
   created_at: string;
+  written_days: number[] | null;
+  retired_at: string | null;
 }
 
 /**
- * Counts how many of a user's configured publish weekdays (e.g. [1,3,5]
- * for Mon/Wed/Fri) have occurred strictly after `start`, up to and
- * including `end` — used to advance through the plan only on eligible
- * days instead of every calendar day, so a 3-day/week cadence spreads
- * the plan's items across ~2.3x as many calendar days instead of
- * silently skipping 4 of every 7 items.
+ * The lowest plan day not written yet, or null when the plan is finished.
+ * Mirrors nextTopic in src/lib/contentPlan.ts.
  */
-function countEligibleDaysBetween(start: Date, end: Date, publishDays: number[]): number {
-  const days = publishDays.length > 0 ? publishDays : [0, 1, 2, 3, 4, 5, 6];
-  const cur = new Date(start);
-  cur.setHours(0, 0, 0, 0);
-  const endDay = new Date(end);
-  endDay.setHours(0, 0, 0, 0);
-  let count = 0;
-  while (cur < endDay) {
-    cur.setDate(cur.getDate() + 1);
-    if (days.includes(cur.getDay())) count++;
-  }
-  return count;
-}
-
-/**
- * Today's topic number, or null once the plan has run out — it runs once, so
- * topics never repeat. Mirrors planProgress in src/lib/contentPlan.ts.
- */
-function computeTodayDay(planCreatedAt: string, planLengthDays: number, publishDays: number[]): number | null {
-  const elapsed = countEligibleDaysBetween(new Date(planCreatedAt), new Date(), publishDays);
-  const length = planLengthDays > 0 ? planLengthDays : 30;
-  return elapsed >= length ? null : elapsed + 1;
+function nextTopic(plan: ContentPlanRow): ContentPlanItem | null {
+  if (plan.retired_at || !Array.isArray(plan.items)) return null;
+  const written = new Set(plan.written_days ?? []);
+  const unwritten = (plan.items as ContentPlanItem[]).filter((item) => !written.has(Number(item.day)));
+  unwritten.sort((a, b) => Number(a.day) - Number(b.day));
+  return unwritten[0] ?? null;
 }
 
 serve(async (req) => {
@@ -130,7 +111,7 @@ serve(async (req) => {
     // ── 1. Load each user's most recent content plan ────────────────────────
     let plansQuery = admin
       .from("content_plans")
-      .select("id, user_id, niche, tone, days, items, created_at")
+      .select("id, user_id, niche, tone, days, items, created_at, written_days, retired_at")
       .order("created_at", { ascending: false });
 
     if (targetUserId) plansQuery = plansQuery.eq("user_id", targetUserId);
@@ -201,20 +182,13 @@ serve(async (req) => {
         continue;
       }
 
-      const todayDay = computeTodayDay(plan.created_at, plan.days ?? 30, publishDays);
-      if (todayDay === null) {
+      const todayItem = nextTopic(plan);
+      if (!todayItem) {
         skippedNoItemForDay++;
         results.push({ user_id: userId, status: "skipped_plan_finished" });
         continue;
       }
-      const items = Array.isArray(plan.items) ? (plan.items as ContentPlanItem[]) : [];
-      const todayItem = items.find((item) => Number(item.day) === todayDay);
-
-      if (!todayItem) {
-        skippedNoItemForDay++;
-        results.push({ user_id: userId, status: "skipped_no_item_for_day", detail: `day ${todayDay}` });
-        continue;
-      }
+      const todayDay = Number(todayItem.day);
 
       try {
         const { data: publishProfile } = await admin
@@ -345,6 +319,12 @@ serve(async (req) => {
             : { status: "draft" }),
         });
         if (insertError) throw insertError;
+
+        const { error: progressError } = await admin
+          .from("content_plans")
+          .update({ written_days: [...(plan.written_days ?? []), todayDay] })
+          .eq("id", plan.id);
+        if (progressError) console.error(`[daily-blog-generator] Could not record day ${todayDay} as written:`, progressError);
 
         console.log(`[daily-blog-generator] Day ${todayDay} SEO score for user ${userId}: ${data.seoScore ?? "n/a"}/100${needsReview ? " | held for review" : autoPublish ? " | auto-publish: scheduled" : ""}${isNearDuplicate ? " | held: near-duplicate" : ""}`);
 

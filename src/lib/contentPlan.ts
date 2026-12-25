@@ -1,24 +1,15 @@
-/** How many of the user's publishing weekdays have passed since `start`. */
-export function countEligibleDaysBetween(start: Date, end: Date, publishDays: number[]): number {
-  const days = publishDays.length > 0 ? publishDays : [0, 1, 2, 3, 4, 5, 6];
-  const cur = new Date(start);
-  cur.setHours(0, 0, 0, 0);
-  const endDay = new Date(end);
-  endDay.setHours(0, 0, 0, 0);
-  let count = 0;
-  while (cur < endDay) {
-    cur.setDate(cur.getDate() + 1);
-    if (days.includes(cur.getDay())) count++;
-  }
-  return count;
-}
-
 /**
- * Where a content plan stands. Mirrors daily-blog-generator: a plan runs once,
- * one topic per publishing day, and is finished after its last day.
+ * The next topic to write from a content plan: the lowest day not written yet.
+ * Null when the plan is finished. Mirrors daily-blog-generator.
  */
-export function planProgress(createdAt: string, planDays: number | null | undefined, publishDays: number[], now = new Date()) {
-  const length = planDays && planDays > 0 ? planDays : 30;
-  const elapsed = countEligibleDaysBetween(new Date(createdAt), now, publishDays);
-  return { finished: elapsed >= length, day: elapsed >= length ? null : elapsed + 1 };
+export function nextTopic<T extends { day: number | string }>(plan: {
+  items: unknown;
+  written_days?: number[] | null;
+  retired_at?: string | null;
+}): T | null {
+  if (plan.retired_at || !Array.isArray(plan.items)) return null;
+  const written = new Set(plan.written_days ?? []);
+  const unwritten = (plan.items as T[]).filter((item) => !written.has(Number(item.day)));
+  unwritten.sort((a, b) => Number(a.day) - Number(b.day));
+  return unwritten[0] ?? null;
 }

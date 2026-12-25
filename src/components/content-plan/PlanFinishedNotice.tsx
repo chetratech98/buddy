@@ -4,7 +4,7 @@ import { CalendarX } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { planProgress } from "@/lib/contentPlan";
+import { nextTopic } from "@/lib/contentPlan";
 
 /** Shown when the latest plan has run out, since daily posts stop until there is a new one. */
 export function PlanFinishedNotice() {
@@ -15,13 +15,11 @@ export function PlanFinishedNotice() {
 
   useEffect(() => {
     if (!user) return;
-    Promise.all([
-      supabase.from("content_plans").select("created_at, days").eq("user_id", user.id)
-        .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("profiles").select("publish_days_of_week").eq("user_id", user.id).maybeSingle(),
-    ]).then(([{ data: plan }, { data: profile }]) => {
-      if (plan) setFinished(planProgress(plan.created_at, plan.days, profile?.publish_days_of_week ?? []).finished);
-    });
+    supabase.from("content_plans").select("items, written_days, retired_at").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data: plan }) => {
+        if (plan) setFinished(nextTopic(plan) === null);
+      });
   }, [user]);
 
   if (!finished) return null;

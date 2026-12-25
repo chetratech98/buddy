@@ -23,7 +23,7 @@ import { exportAsMarkdown, exportAsHTML } from "@/lib/export-utils";
 import { PageShell } from "@/components/PageShell";
 import { publishPostNow, describePublishResult } from "@/lib/publishNow";
 import { pendingPlatforms } from "@/lib/publishTargets";
-import { planProgress } from "@/lib/contentPlan";
+import { nextTopic } from "@/lib/contentPlan";
 
 // Typed shape for a single content plan item
 interface ContentPlanItem {
@@ -78,6 +78,7 @@ const TodaysPost = () => {
   const [publishDaysOfWeek, setPublishDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [contentLanguage, setContentLanguage] = useState("English");
   const [planFinished, setPlanFinished] = useState(false);
+  const [activePlan, setActivePlan] = useState<{ id: string; written: number[] } | null>(null);
   const [connected, setConnected] = useState({ wordpress: false, medium: false });
 
   useEffect(() => {
@@ -146,12 +147,10 @@ const TodaysPost = () => {
 
       if (planRes.data) {
         const plan = planRes.data;
-        const { day, finished } = planProgress(plan.created_at, plan.days, userPublishDays);
-        setPlanFinished(finished);
-
-        const items = Array.isArray(plan.items) ? (plan.items as unknown as ContentPlanItem[]) : [];
-        const todayContent = items.find((item) => Number(item.day) === day);
-        setTodayItem(todayContent ?? null);
+        const next = nextTopic<ContentPlanItem>(plan);
+        setPlanFinished(!next);
+        setTodayItem(next);
+        setActivePlan({ id: plan.id, written: plan.written_days ?? [] });
         if (plan.tone) setTone(plan.tone);
       }
     } catch (e) {
@@ -216,6 +215,11 @@ const TodaysPost = () => {
 
       if (saveError) throw saveError;
       setExistingPost(saved);
+      if (activePlan) {
+        const written = [...activePlan.written, Number(todayItem.day)];
+        await supabase.from("content_plans").update({ written_days: written }).eq("id", activePlan.id);
+        setActivePlan({ ...activePlan, written });
+      }
       setAlreadyPostedToday(true);
       toast({ title: "Blog generated!", description: "Your today's blog post has been created as a draft." });
     } catch (e) {
@@ -391,7 +395,7 @@ const TodaysPost = () => {
           <CalendarCheck size={48} className="text-muted-foreground/30 mx-auto mb-4" />
           <h2 className="text-xl font-semibold mb-2">Your content plan is finished</h2>
           <p className="text-muted-foreground mb-6">
-            Every day in it has passed, so daily posts are paused. Create a new plan to continue.
+            It has no topics left to write, so daily posts are paused. Create a new plan to continue.
           </p>
           <button onClick={() => navigate("/content-plan")} className="btn-primary inline-flex px-6">
             Create a new plan

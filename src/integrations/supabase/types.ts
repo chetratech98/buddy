@@ -229,9 +229,11 @@ export type Database = {
           long_tail_keywords: string[]
           niche: string
           org_id: string | null
+          retired_at: string | null
           tone: string
           updated_at: string
           user_id: string
+          written_days: number[]
         }
         ComputedFields: never
         Insert: {
@@ -243,9 +245,11 @@ export type Database = {
           long_tail_keywords?: string[]
           niche: string
           org_id?: string | null
+          retired_at?: string | null
           tone?: string
           updated_at?: string
           user_id: string
+          written_days?: number[]
         }
         Update: {
           created_at?: string
@@ -256,9 +260,11 @@ export type Database = {
           long_tail_keywords?: string[]
           niche?: string
           org_id?: string | null
+          retired_at?: string | null
           tone?: string
           updated_at?: string
           user_id?: string
+          written_days?: number[]
         }
         Relationships: [
           {
