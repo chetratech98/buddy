@@ -128,21 +128,31 @@ serve(async (req) => {
       });
     }
 
-    const supabase = createClient(
-      Deno.env.get("SUPABASE_URL") ?? "",
-      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-      { global: { headers: { Authorization: authHeader } } }
-    );
+    const body: ContentIntelligenceRequest = await req.json();
 
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
+    // Two callers: a signed-in user, or generate-blog running unattended for
+    // one, which proves itself with the internal secret and names the user.
+    const internalSecret = Deno.env.get("INTERNAL_FUNCTION_SECRET") ?? "";
+    const isInternal = Boolean(internalSecret) && authHeader === `Bearer ${internalSecret}`;
+    const supabase = isInternal
+      ? createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")
+      : createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+          global: { headers: { Authorization: authHeader } },
+        });
+
+    let userId = "";
+    if (isInternal) {
+      userId = typeof body.userId === "string" ? body.userId : "";
+    } else {
+      const { data: { user } } = await supabase.auth.getUser();
+      userId = user?.id ?? "";
+    }
+    if (!userId) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-
-    const body: ContentIntelligenceRequest = await req.json();
     const { keyword, serpAnalysisId, includeOutline = true, includeHeadings = true, includeFAQ = true } = body;
 
     if (!keyword) {
@@ -159,6 +169,7 @@ serve(async (req) => {
         .from("serp_analyses")
         .select("analysis")
         .eq("id", serpAnalysisId)
+        .eq("user_id", userId)
         .single();
       
       if (data) {
@@ -169,7 +180,7 @@ serve(async (req) => {
       const { data } = await supabase
         .from("serp_analyses")
         .select("analysis")
-        .eq("user_id", user.id)
+        .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();

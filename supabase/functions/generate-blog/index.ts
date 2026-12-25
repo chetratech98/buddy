@@ -298,6 +298,8 @@ serve(async (req) => {
       try {
         console.log(`[generate-blog] Fetching content intelligence for: "${primaryKeyword}"`);
         const intelligenceRes = await supabase.functions.invoke("content-intelligence", {
+          // Unattended runs have no user token to forward.
+          ...(isServiceRoleCall && { headers: { Authorization: `Bearer ${internalSecret}` } }),
           body: {
             keyword: primaryKeyword,
             userId,
@@ -382,13 +384,10 @@ serve(async (req) => {
 
     // Build content intelligence section if available
     let intelligenceSection = "";
-    let intelligenceWordCount = targetWordCount;
-    let intelligenceTone = tone;
+    const intelligenceWordCount = targetWordCount;
+    const intelligenceTone = tone;
     
     if (contentIntelligence) {
-      intelligenceWordCount = contentIntelligence.optimization?.targetWordCount || targetWordCount;
-      intelligenceTone = contentIntelligence.optimization?.toneAndStyle || tone;
-      
       const outlineSections = contentIntelligence.outline?.sections || [];
       const faqQuestions = contentIntelligence.faq?.map((f: any) => f.question).slice(0, 5) || [];
       const semanticEntities = contentIntelligence.semanticEntities?.required || [];
@@ -750,7 +749,7 @@ Return ONLY valid JSON in the same format: { title, excerpt, content, keywords, 
       contentIntelligence: contentIntelligence ? {
         searchIntent: contentIntelligence.searchIntent?.primary,
         intentConfidence: contentIntelligence.searchIntent?.confidence,
-        targetWordCount: contentIntelligence.optimization?.targetWordCount,
+        targetWordCount: intelligenceWordCount,
         recommendedH2Count: contentIntelligence.optimization?.recommendedH2Count,
         dominantContentType: contentIntelligence.contentBenchmark?.dominantContentType,
         semanticEntitiesUsed: contentIntelligence.semanticEntities?.required?.slice(0, 5),
